@@ -12,9 +12,9 @@ using namespace std;
 
 bool EnetTransport::enet_init = false;
 
-EnetTransport::EnetTransport(int inPort, optional<NetworkInterface> inInterface)
+EnetTransport::EnetTransport(int inPort)
 	:GenericTransport(),
-	Interface(inInterface), Port(inPort)
+	Port(inPort)
 {
 	if (!enet_init)
 	{
@@ -49,14 +49,7 @@ std::shared_ptr<ConnectionToken> EnetTransport::Connect(std::string address)
 	connectionaddress.port = Port;
 	if (address == BroadcastClient)
 	{
-		if (Interface.has_value())
-		{
-			address = Interface.value().broadcast;
-		}
-		else
-		{
-			address = "0.0.0.0";
-		}
+		address = "0.0.0.0";
 	}
 	inet_pton(AF_INET, address.c_str(), &connectionaddress.host);
 	return Connect(connectionaddress);

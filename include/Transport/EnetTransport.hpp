@@ -18,7 +18,6 @@ class EnetTransport : public GenericTransport, public Task
 {
 private:
 	static bool enet_init;
-	std::optional<NetworkInterface> Interface;
 	int Port;
 	ENetHost *host = nullptr;
 	int ChannelCount = 4;
@@ -44,7 +43,7 @@ private:
 public:
 	using EnetUniquePacket = std::unique_ptr<ENetPacket, decltype(&enet_packet_destroy)>;
 
-	EnetTransport(int inPort, std::optional<NetworkInterface> inInterface);
+	EnetTransport(int inPort);
 
 	virtual ~EnetTransport();
 
