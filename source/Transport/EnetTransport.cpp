@@ -113,6 +113,17 @@ EnetTransport::EnetUniquePacket EnetTransport::Receive(std::shared_ptr<Connectio
 	return EnetUniquePacket(received.first, &enet_packet_destroy);
 }
 
+void EnetTransport::RegisterCallback(std::shared_ptr<ConnectionToken> token, int channel, ReceiveCallback callback)
+{
+	shared_lock lock(client_mutex);
+	auto &callbacks = connections.at(token).reception_callbacks;
+	if (channel >= callbacks.size())
+	{
+		callbacks.resize(channel+1);
+	}
+	callbacks[channel] = callback;
+}
+
 std::optional<int> EnetTransport::Receive(void *buffer, int maxlength, std::shared_ptr<ConnectionToken> token)
 {
 	int channel;
@@ -197,17 +208,26 @@ void EnetTransport::ThreadEntryPoint()
 				auto token = make_shared<ConnectionToken>(buffer, this);
 				cout << "Enet client connecting from " << buffer << endl;
 				connections.emplace(token, event.peer);
+				if (OnConnection)
+				{
+					OnConnection(token);
+				}
+				
 			}
 			break;
 		case ENET_EVENT_TYPE_DISCONNECT:
 			{
 				unique_lock lock(client_mutex);
-				for (auto i = connections.begin(); i != connections.end(); )
+				for (auto i = connections.begin(); i != connections.end() && connections.size(); )
 				{
 					if (i->second.peer == event.peer)
 					{
-						connections.erase(i);
+						if (OnDisconnection)
+						{
+							OnDisconnection(i->first);
+						}
 						cout << "Enet client " << i->first->GetConnectionName() << " just disconnected" << endl;
+						connections.erase(i);
 					}
 					else
 					{
@@ -223,8 +243,16 @@ void EnetTransport::ThreadEntryPoint()
 				{
 					if (i.second.peer == event.peer)
 					{
-						std::unique_lock lock2(i.second.incoming_mutex);
-						i.second.incoming_packets.push({event.packet, event.channelID});
+						if (i.second.reception_callbacks.size() >= event.channelID && i.second.reception_callbacks[event.channelID]) 
+						{
+							i.second.reception_callbacks[event.channelID](EnetUniquePacket(event.packet, &enet_packet_destroy));
+						}
+						else
+						{
+							std::unique_lock lock2(i.second.incoming_mutex);
+							i.second.incoming_packets.push({event.packet, event.channelID});
+						}
+						
 					}
 					
 				}

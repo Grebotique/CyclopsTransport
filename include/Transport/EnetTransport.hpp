@@ -9,13 +9,17 @@
 #include <enet/enet.h>
 #include <optional>
 #include <Transport/Task.hpp>
+#include <functional>
 
 //Enet over UDP transport layer
-
-
-
 class EnetTransport : public GenericTransport, public Task
 {
+public:
+	using EnetUniquePacket = std::unique_ptr<ENetPacket, decltype(&enet_packet_destroy)>;
+
+	using ReceiveCallback = std::function<void(EnetUniquePacket)>;
+	using ConnectionCallback = std::function<void(std::shared_ptr<ConnectionToken>)>;
+
 private:
 	static bool enet_init;
 	int Port;
@@ -33,6 +37,7 @@ private:
 		std::mutex incoming_mutex, outgoing_mutex;
 		std::queue<std::pair<ENetPacket*, int>> incoming_packets;
 		std::vector<std::pair<ENetPacket*, int>> outgoing_packets;
+		std::vector<ReceiveCallback> reception_callbacks;
 
 		ENetConnection(ENetPeer *in_peer)
 			:peer(in_peer)
@@ -41,7 +46,9 @@ private:
 	std::map<std::shared_ptr<ConnectionToken>, struct ENetConnection> connections;
 
 public:
-	using EnetUniquePacket = std::unique_ptr<ENetPacket, decltype(&enet_packet_destroy)>;
+
+	ConnectionCallback OnConnection = nullptr;
+	ConnectionCallback OnDisconnection = nullptr;
 
 	EnetTransport(int inPort);
 
@@ -56,6 +63,8 @@ public:
 
 	//Send a packet over enet. Takes ownership of the packet
 	bool Send(std::shared_ptr<ConnectionToken> token, ENetPacket* packet, int channel = 0);
+
+	void RegisterCallback(std::shared_ptr<ConnectionToken> token, int channel, ReceiveCallback callback);
 
 protected:
 	virtual std::optional<int> Receive(void *buffer, int maxlength, std::shared_ptr<ConnectionToken> token) override;
