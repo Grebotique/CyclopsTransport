@@ -191,7 +191,7 @@ void EnetTransport::ThreadEntryPoint()
 
 		//receive and handle disconnections
 		ENetEvent event;
-		int ret = enet_host_service(host, &event, 10);
+		int ret = enet_host_service(host, &event, 1);
 		
 		if (ret <= 0) //error or no event
 		{
@@ -243,9 +243,10 @@ void EnetTransport::ThreadEntryPoint()
 				{
 					if (i.second.peer == event.peer)
 					{
-						if (i.second.reception_callbacks.size() >= event.channelID && i.second.reception_callbacks[event.channelID]) 
+						if (i.second.reception_callbacks.size() > event.channelID && i.second.reception_callbacks[event.channelID]) 
 						{
-							i.second.reception_callbacks[event.channelID](EnetUniquePacket(event.packet, &enet_packet_destroy));
+							std::thread t(i.second.reception_callbacks[event.channelID], EnetUniquePacket(event.packet, &enet_packet_destroy));
+							t.detach();
 						}
 						else
 						{
