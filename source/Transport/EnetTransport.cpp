@@ -168,6 +168,7 @@ void EnetTransport::ThreadEntryPoint()
 {
 	cout << "Enet Webserver thread started" << endl;
 	SetThreadName("ENet transport");
+	bool last_service_no_event = false;
 	while (!killed)
 	{
 
@@ -191,7 +192,8 @@ void EnetTransport::ThreadEntryPoint()
 
 		//receive and handle disconnections
 		ENetEvent event;
-		int ret = enet_host_service(host, &event, 1);
+		int ret = enet_host_service(host, &event, last_service_no_event ? 1 : 1);
+		last_service_no_event = false;
 		
 		if (ret <= 0) //error or no event
 		{
@@ -259,6 +261,9 @@ void EnetTransport::ThreadEntryPoint()
 				}
 				
 			}
+			break;
+		case ENET_EVENT_TYPE_NONE:
+			last_service_no_event = true;
 			break;
 		
 		default:
